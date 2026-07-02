@@ -10,6 +10,10 @@ defs 1218, 0        ; padding
 ;   de = block length
 ;   ix = start address
 
+ld hl,$053f
+push hl
+di
+
 call sa_start
 ret
 
@@ -41,7 +45,7 @@ ld (TAPE_DATA),a
 scf
 ret
 
-defs 110,0          ; padding
+defs 105,0          ; padding
 
 ; LD-BYTES ---------------------------------------------------------------------
 ;   a  = 0 header, 255 data
