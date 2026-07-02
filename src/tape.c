@@ -425,26 +425,27 @@ static BYTE     tapeRom[0x4000] =
 
 void TAPE_Cycle()
 {
-    static BYTE     rom = 0x00; // assume 128k rom
-    static int      ff1 = 0, ff2 = 0, rcvd = 0;
+    static int      rom48 = 0, exit = 0, load = 0; // flip flops
+    static int      rcvd = 0;
     static BYTE     size[2];
 
     if (BUS_IORQ && BUS_WR && (!BUS_A15) && (!BUS_A1))
     {
         // we need to monitor if the 128k roms swap
         //  as we should only override the subroutines in the 48k rom
-        rom = busDataIn & 0x10;
+        rom48 = (busDataIn & 0x10) >> 4; // 0=128k, 1=48k
     }
 
-    BUS_ROMCS &= (!(BUS_RESET | ff2));
-    ff1 &= BUS_ROMCS;
-    ff2 &= BUS_ROMCS;
+    BUS_ROMCS &= (!(BUS_RESET | exit));
+    exit &= BUS_ROMCS;
+    load &= BUS_ROMCS;
 
-    if ((!ff1) && rom == 0x10 && tapeFastSpeed && BUS_M1)
+    if ((!BUS_ROMCS) && rom48 && tapeFastSpeed && BUS_M1)
     {
         if ((busAddress == 0x0556 || busAddress == 0x056c) && BUS_MREQ && BUS_RD)
         {
             curBlock->pos = curBlock->data;
+            load = 1;
         }
         else if (busAddress == 0x04c2 && BUS_MREQ && BUS_RD && tapeReadOnly == FALSE)
         {
@@ -455,15 +456,14 @@ void TAPE_Cycle()
             return;
         }
 
-        ff1 = 1;
         BUS_ROMCS = 1;
     }
 
-    if (ff1 && BUS_MREQ)
+    if (BUS_ROMCS && BUS_MREQ)
     {
         if (BUS_RD)
         {
-            if (busAddress == TAPE_DATA && curBlock->index > 0 && curBlock->pos < curBlock->end)
+            if (load && busAddress == TAPE_DATA && curBlock->index > 0 && curBlock->pos < curBlock->end)
             {
                 tapeRom[TAPE_DATA] = *curBlock->pos++;
             }
@@ -490,8 +490,7 @@ void TAPE_Cycle()
                 return;
             }
 
-            ff1 = 0;
-            ff2 = 1;
+            exit = 1;
         }
         else if (busAddress == TAPE_DATA && BUS_WR)
         {
