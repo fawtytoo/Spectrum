@@ -408,24 +408,22 @@ int TAPE_FastSpeed()
 // fast loading/saving ---------------------------------------------------------
 #include "bus.h"
 
-#define TAPE_DATA       0x0000
-
 static BYTE     tapeRom[0x4000] =
 {
     [0 ... 0x04bf] = 0,
-    0x00, 0x00, 0x21, 0x3f, 0x05, 0xe5, 0xf3, 0xcd, 0xcb, 0x04, 0xc9, 0x4f, 0x7b, 0x32, 0x00, 0x00,
-    0x7a, 0x32, 0x00, 0x00, 0x79, 0x32, 0x00, 0x00, 0xdd, 0x7e, 0x00, 0x32, 0x00, 0x00, 0xa9, 0x4f,
-    0xdd, 0x23, 0x1b, 0x7a, 0xb3, 0x20, 0xf1, 0x79, 0x32, 0x00, 0x00, 0x37, 0xc9, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x21, 0x3f, 0x05, 0xe5, 0xf3, 0xcd, 0xcb, 0x04, 0xc9, 0x4f, 0x7b, 0xd3, 0xbf, 0x7a,
+    0xd3, 0xbf, 0x79, 0xd3, 0xbf, 0xdd, 0x7e, 0x00, 0xd3, 0xbf, 0xa9, 0x4f, 0xdd, 0x23, 0x1b, 0x7a,
+    0xb3, 0x20, 0xf2, 0x79, 0xd3, 0xbf, 0x37, 0xc9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     [0x04f0 ... 0x054f] = 0,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14, 0x08, 0x15, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x21, 0x3f,
     0x05, 0xe5, 0xdb, 0xfe, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbf, 0xc0, 0xcd, 0x70, 0x05, 0xc9,
-    0x08, 0xd0, 0x4f, 0x3a, 0x00, 0x00, 0xa9, 0xc0, 0x3a, 0x00, 0x00, 0xdd, 0x77, 0x00, 0xa9, 0x4f,
-    0xdd, 0x23, 0x1b, 0x7a, 0xb3, 0x20, 0xf1, 0x3a, 0x00, 0x00, 0xa9, 0xc0, 0x37, 0xc9
+    0x08, 0xd0, 0x4f, 0xdb, 0xbf, 0xa9, 0xc0, 0xdb, 0xbf, 0xdd, 0x77, 0x00, 0xa9, 0x4f, 0xdd, 0x23,
+    0x1b, 0x7a, 0xb3, 0x20, 0xf2, 0xdb, 0xbf, 0xa9, 0xfe, 0x01, 0xc9
 };
 
 void TAPE_Cycle()
 {
-    static int      rom48 = 0, exit = 0, load = 0; // flip flops
+    static int      rom48 = 0, exit = 0; // flip flops
     static int      rcvd = 0;
     static BYTE     size[2];
 
@@ -438,16 +436,14 @@ void TAPE_Cycle()
 
     BUS_ROMCS &= (!(BUS_RESET | exit));
     exit &= BUS_ROMCS;
-    load &= BUS_ROMCS;
 
-    if ((!BUS_ROMCS) && rom48 && tapeFastSpeed && BUS_M1)
+    if ((!BUS_ROMCS) && rom48 && tapeFastSpeed && BUS_M1 && BUS_MREQ && BUS_RD)
     {
-        if ((busAddress == 0x0556 || busAddress == 0x056c) && BUS_MREQ && BUS_RD)
+        if (busAddress == 0x0556 || busAddress == 0x056c)
         {
             curBlock->pos = curBlock->data;
-            load = 1;
         }
-        else if (busAddress == 0x04c2 && BUS_MREQ && BUS_RD && tapeReadOnly == FALSE)
+        else if ((busAddress == 0x04c2 || busAddress == 0x0992) && tapeReadOnly == FALSE)
         {
             rcvd = 0;
         }
@@ -459,54 +455,57 @@ void TAPE_Cycle()
         BUS_ROMCS = 1;
     }
 
-    if (BUS_ROMCS && BUS_MREQ)
+    if (BUS_ROMCS)
     {
-        if (BUS_RD)
+        if (BUS_MREQ && BUS_RD)
         {
-            if (load && busAddress == TAPE_DATA && curBlock->index > 0 && curBlock->pos < curBlock->end)
-            {
-                tapeRom[TAPE_DATA] = *curBlock->pos++;
-            }
-
             if ((!BUS_A15) && (!BUS_A14))
             {
                 busDataOut = tapeRom[busAddress];
                 busState = LOW;
             }
 
-            if (busAddress == 0x04ca && BUS_M1)
-            {
-                FILE_Write(curBlock->data, curBlock->length);
-            }
-            else if (busAddress == 0x056f && BUS_M1)
+            if (busAddress == 0x056f && BUS_M1)
             {
                 if (curBlock->index > 0)
                 {
                     curBlock = curBlock->next;
                 }
             }
-            else
+            else if ((busAddress != 0x04ca && busAddress != 0x993) || (!BUS_M1))
             {
                 return;
             }
 
             exit = 1;
         }
-        else if (busAddress == TAPE_DATA && BUS_WR)
+        else if (BUS_IORQ && (!BUS_A6))
         {
-            if (rcvd < 2)
+            if (BUS_RD && curBlock->index > 0 && curBlock->pos < curBlock->end)
             {
-                size[rcvd] = busDataIn;
-                rcvd++;
-                if (rcvd == 2)
-                {
-                    curBlock = NewBlock(LE16(size) + 2);
-                    SYS_Print("\nSaving data (size: %i)", LE16(size));
-                }
+                busDataOut &= *curBlock->pos++;
+                busState = LOW;
             }
-            else if (curBlock->index > 0 && curBlock->pos < curBlock->end)
+            else if (BUS_WR)
             {
-                *curBlock->pos++ = busDataIn;
+                if (rcvd < 2)
+                {
+                    size[rcvd] = busDataIn;
+                    rcvd++;
+                    if (rcvd == 2)
+                    {
+                        curBlock = NewBlock(LE16(size) + 2);
+                        SYS_Print("\nSaving data (size: %i)", LE16(size));
+                    }
+                }
+                else if (curBlock->index > 0 && curBlock->pos < curBlock->end)
+                {
+                    *curBlock->pos++ = busDataIn;
+                    if (curBlock->pos == curBlock->end)
+                    {
+                        FILE_Write(curBlock->data, curBlock->length);
+                    }
+                }
             }
         }
     }
