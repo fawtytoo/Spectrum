@@ -1,7 +1,8 @@
 ; assembly used for the tape rom
 
+PORT:   EQU $bf     ; -0------
+
 org $0000
-TAPE_DATA:          ; location where data is either read from or written to
 
 defs 1218, 0        ; padding
 
@@ -21,16 +22,16 @@ sa_start:
 ld c,a
 
 ld a,e              ; transmit block length
-ld (TAPE_DATA),a
+out (PORT),a
 ld a,d
-ld (TAPE_DATA),a
+out (PORT),a
 
 ld a,c
-ld (TAPE_DATA),a
+out (PORT),a
 
 sa_loop:
 ld a,(ix+$00)
-ld (TAPE_DATA),a
+out (PORT),a
 xor c
 ld c,a
 inc ix
@@ -40,12 +41,12 @@ or e
 jr nz,sa_loop
 
 ld a,c              ; parity byte
-ld (TAPE_DATA),a
+out (PORT),a
 
 scf
 ret
 
-defs 105,0          ; padding
+defs 110,0          ; padding
 
 ; LD-BYTES ---------------------------------------------------------------------
 ;   a  = 0 header, 255 data
@@ -80,12 +81,12 @@ ld_start:
 ex af,af'
 ret nc              ; verifying not supported (R Tape loading error)
 ld c,a
-ld a,(TAPE_DATA)
+in a,(PORT)
 xor c               ; clears carry flag
 ret nz              ; wrong block type
 
 ld_loop:            ; main loop
-ld a,(TAPE_DATA)
+in a,(PORT)
 ld (ix+$00),a
 xor c
 ld c,a
@@ -95,11 +96,9 @@ ld a,d
 or e
 jr nz,ld_loop
 
-ld a,(TAPE_DATA)
+in a,(PORT)
 xor c
-ret nz
-
-scf
+cp 1
 ret
 
 ; ------------------------------------------------------------------------------
