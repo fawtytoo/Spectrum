@@ -140,10 +140,11 @@ static int Timer_Update(TIMER *timer)
 // spectrum --------------------------------------------------------------------
 void SPECTRUM_TVScan(BYTE *screen)
 {
+    static int      samples = 0;
+    static int      count = 0;
     static short    tape = 0;
 
     int             column = 0;
-    short           beep;
 
     screen += tvTopLine;
 
@@ -331,7 +332,8 @@ void SPECTRUM_TVScan(BYTE *screen)
 
         ULA_EAR = BUFFER(audioInput, read) | tape;
 
-        beep = ULA_MIC | (ULA_EAR << 1); // speaker[2] + tape[1] + mic[0]
+        samples += (ULA_MIC | (ULA_EAR << 1)); // speaker[2] + tape[1] + mic[0]
+        count++;
 
         // downsample audio to SAMPLERATE
         if (Timer_Update(&timerAudio) == 0)
@@ -344,8 +346,8 @@ void SPECTRUM_TVScan(BYTE *screen)
             audioInput.read++;
         }
 
-        BUFFER(audioOutput, write + LEFT) = beep << 10;
-        BUFFER(audioOutput, write + RIGHT) = beep << 10;
+        BUFFER(audioOutput, write + LEFT) = (samples << 10) / count;
+        BUFFER(audioOutput, write + RIGHT) = (samples << 10) / count;
         BUFFER(audioOutput, write + LEFT) += *audioMap[LEFT][0];
         BUFFER(audioOutput, write + LEFT) += *audioMap[LEFT][1];
         BUFFER(audioOutput, write + LEFT) += *audioMap[LEFT][2];
@@ -354,6 +356,9 @@ void SPECTRUM_TVScan(BYTE *screen)
         BUFFER(audioOutput, write + RIGHT) += *audioMap[RIGHT][2];
 
         audioOutput.write += 2;
+
+        samples = 0;
+        count = 0;
     }
     while (ULA_SYNC ^ SYNC_VERT);
 }
