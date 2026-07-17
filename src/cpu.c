@@ -149,8 +149,8 @@ static const BYTE       lutSZP[256] =
 // ops -------------------------------------------------------------------------
 #define CYCLEINC(i)     cpuOpCycleInc = i
 #define OPCYCLE(c)      CYCLEINC(0); cpuOpCycle[0] = c
-#define M1_FETCH(t)     cpuOpTable = t; OPCYCLE(3)
-#define OP_FETCH        M1_FETCH(0); USE_HL; if (CPU_INT & intFF1) { intFF1 = intFF2 = 0; OPCYCLE(6); if (CPU_HALT) { CPU_HALT = 0; regPC++; } }
+#define M1_FETCH(t)     cpuOpTable = t; OPCYCLE(2)
+#define OP_FETCH        M1_FETCH(0); USE_HL; if (CPU_INT & intFF1) { intFF1 = intFF2 = 0; OPCYCLE(6); }
 #define IRh             (cpuIR >> 3) & 7
 
 #define NOP             25
@@ -480,21 +480,21 @@ void CPU_Cycle()
     switch (cpuOpCycle[CPU_RESET])
     {
       case 0: // RESET
-        OPCYCLE(1); intFF1 = intFF2 = 0; intMode = 0; break;
+        OPCYCLE(1); intFF1 = intFF2 = 0; intMode = 0; regAF = 0xffff; regSP = 0xffff; break;
       case 1:
-        regAF = 0xffff; regSP = 0xffff; break;
-      case 2:
         regPC = 0; regIR = 0; OP_FETCH; break;
-      case 3: // M1_FETCH
-        CPU_M1 = 1; MEM_READ(regPC++); break;
+      case 2: // M1_FETCH
+        CPU_M1 = 1; MEM_READ(regPC); regPC += (!CPU_HALT); CYCLEINC(1 + CPU_HALT); break;
+      case 3:
+        cpuIR = cpuData; CYCLEINC(2); break;
       case 4:
-        cpuIR = cpuData; break;
+        cpuIR = 0; break;
       case 5:
         MEM_REFRESH; OPCYCLE(cpuOp[cpuOpTable][cpuIR]); break;
       case 6: // INTERRUPT (13 7,3,3)
         CPU_M1 = 1; break;
       case 7:
-        break;
+        CPU_HALT = 0; break;
       case 8:
         CPU_M1 = 1; iorq = 1; break;
       case 9:
@@ -1496,7 +1496,7 @@ void CPU_Cycle()
       case 507:
         OP_FETCH; break;
       case 508: // halt 4(4)
-        CPU_HALT = 1; regPC--; OP_FETCH; break;
+        CPU_HALT = 1; OP_FETCH; break;
       case 509: // ld (hl),a 7(4,3) ld (ix/iy+D),a 19(4,4,3,5,3)
         regWZ = regHLx; if (usingHL) { CYCLEINC(9); } break;
       case 510:
