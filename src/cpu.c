@@ -480,7 +480,7 @@ void CPU_Cycle()
     switch (cpuOpCycle[CPU_RESET])
     {
       case 0: // RESET
-        OPCYCLE(1); intFF1 = intFF2 = 0; intMode = 0; regAF = 0xffff; regSP = 0xffff; break;
+        OPCYCLE(1); CPU_HALT = 0; intFF1 = intFF2 = 0; intMode = 0; regAF = 0xffff; regSP = 0xffff; break;
       case 1:
         regPC = 0; regIR = 0; OP_FETCH; break;
       case 2: // M1_FETCH
