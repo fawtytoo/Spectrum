@@ -32,7 +32,7 @@ void Kempston_Input(int joy, int bit, int state)
 
 void Kempston_Read()
 {
-    if ((!BUS_M1) && BUS_IORQ && BUS_RD && (!BUS_A7) && (!BUS_A6) && (!BUS_A5))
+    if (BUS_M1 == HIGH && BUS_IORQ == LOW && BUS_RD == LOW && (!BUS_A7) && (!BUS_A6) && (!BUS_A5))
     {
         busDataOut &= joyData;
         busState = LOW;

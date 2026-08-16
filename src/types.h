@@ -22,8 +22,7 @@
 typedef unsigned char       BYTE;
 typedef unsigned short      WORD;
 
-// data bus impedance ----------------------------------------------------------
-#define HIGH    0
-#define LOW     1
+#define HIGH    1
+#define LOW     0
 
 #endif

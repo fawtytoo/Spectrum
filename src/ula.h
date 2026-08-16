@@ -58,7 +58,7 @@
 #define ULAPIN_D6           37  // <->
 #define ULAPIN_D7           38  // <->
 #define ULAPIN_PHICPU       39  //  ->  CPU_CLK
-#define ULAPIN_IORQ         40  // <-   CPU_IOREQ
+#define ULAPIN_IORQ         40  // <-   CPU_IORQ | CPU_A0
 #define ULAPIN_ROMS         41  //  ->  ROM_CE (rom chip enable)
 #define ULAPIN_RAS          42  //  ->  MEM_RAS and PCF_RAS
 #define ULAPIN_A14          43  // <-   HAL_ULA14

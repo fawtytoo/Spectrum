@@ -186,7 +186,7 @@ void PSG_Cycle()
 {
     int     bit;
 
-    if (PSG_RESET)
+    if (PSG_RESET == LOW)
     {
         psgData[REG_A_L] = 0;
         psgData[REG_A_H] = 0;
@@ -226,7 +226,7 @@ void PSG_Cycle()
         psgState = LOW;
     }
 
-    if (!PSG_CLOCK)
+    if (PSG_CLOCK == HIGH)
     {
         return;
     }

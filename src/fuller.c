@@ -36,7 +36,7 @@ void Fuller_Input(int joy, int bit, int state)
 
 void Fuller_Read()
 {
-    if ((!BUS_M1) && BUS_IORQ && BUS_RD && (!BUS_A7))
+    if (BUS_M1 == HIGH && BUS_IORQ == LOW && BUS_RD == LOW && (!BUS_A7))
     {
         busDataOut &= joyData;
         busState = LOW;

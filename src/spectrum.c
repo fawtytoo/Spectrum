@@ -110,7 +110,10 @@ static int      joyData[40][2] =
 void (*SPECTRUM_Joystick)(int, int, int) = Sinclair_Input;
 
 // expansion bus ---------------------------------------------------------------
-short       busPin[56];
+short       busPin[56] =
+{
+    [BUSPIN_RESET - 1] = HIGH, [BUSPIN_ROMCS - 1] = HIGH
+};
 WORD        busAddress;
 BYTE        busDataOut, busDataIn;
 int         busState;
@@ -153,7 +156,7 @@ void SPECTRUM_TVScan(BYTE *screen)
         ULA_VB = MMU_Q3;
         ULA_RD = CPU_RD;
         ULA_WR = CPU_WR;
-        ULA_IORQ = CPU_IORQ & (!CPU_A0);
+        ULA_IORQ = CPU_IORQ | CPU_A0;
         ULA_A14 = HAL_ULA14;
         ULA_A15 = HAL_ULA15;
         ULA_MREQ = CPU_MREQ;
@@ -167,7 +170,7 @@ void SPECTRUM_TVScan(BYTE *screen)
         {
             memAddress[1] = ulaAddress;
         }
-        else if (ULA_RAS) // this allows the floating bus to work
+        else if (ULA_RAS == LOW) // this allows the floating bus to work
         {
             // both HAL_VA15 and HAL_VA14 go via IC30
             memAddress[1] = (HAL_VA15 << 15) | (HAL_VA14 << 14) | pcfAddressOut[1];
@@ -187,7 +190,7 @@ void SPECTRUM_TVScan(BYTE *screen)
         CPU_INT = ULA_INT;
         CPU_RESET = BUS_RESET;
         MMU_CLR = BUS_RESET;
-        if (CPU_CLK || BUS_RESET)
+        if (CPU_CLK == LOW || BUS_RESET == LOW)
         {
             // io reading
 
@@ -216,24 +219,24 @@ void SPECTRUM_TVScan(BYTE *screen)
             Fuller_Read();
             TAPE_Cycle();
 
-            if ((psgState | ulaState | busState) == LOW)
+            if (psgState == LOW || ulaState == LOW || busState == LOW)
             {
                 cpuData = psgDataOut & ulaDataOut & busDataOut;
             }
-            else if (CPU_IORQ) // no response
+            else if (CPU_IORQ == LOW) // no response
             {
-                if (CPU_RD && memState[1] == LOW)
+                if (CPU_RD == LOW && memState[1] == LOW)
                 {
                     cpuData = memDataOut[1];
                 }
-                else if (CPU_M1)
+                else if (CPU_M1 == LOW)
                 {
                     cpuData = busDataOut;
                 }
             }
 
             // memory
-            ROM_CE = ULA_ROMS & (!BUS_ROMCS);
+            ROM_CE = ULA_ROMS | (!BUS_ROMCS);
             ROM_OE = CPU_MREQ;
             ROM_A14 = MMU_Q4;
             romAddress = cpuAddress & 0x3fff;
@@ -246,11 +249,11 @@ void SPECTRUM_TVScan(BYTE *screen)
             memDataIn = cpuData;
             MEM_Cycle(0);
 
-            if ((romState | memState[0]) == LOW)
+            if (romState == LOW || memState[0] == LOW)
             {
                 cpuData = romData & memDataOut[0];
             }
-            else if (CPU_MREQ && ulaAddState == HIGH && memState[1] == LOW)
+            else if (CPU_MREQ == LOW && ulaAddState == HIGH && memState[1] == LOW)
             {
                 cpuData = memDataOut[1];
             }
@@ -270,8 +273,8 @@ void SPECTRUM_TVScan(BYTE *screen)
             HAL_RFSH = CPU_RFSH;
             HAL_Cycle();
 
-            MMU_CP = HAL_BANK & (!MMU_Q5);
-            if (MMU_CP || MMU_CLR)
+            MMU_CP = (!HAL_BANK) | MMU_Q5;
+            if (MMU_CP == LOW || MMU_CLR == LOW)
             {
                 MMU_D0 = cpuData & 1;
                 MMU_D1 = (cpuData >> 1) & 1;
@@ -304,14 +307,14 @@ void SPECTRUM_TVScan(BYTE *screen)
 
         PSG_CLOCK = ULA_C;
         PSG_RESET = BUS_RESET;
-        PSG_BDIR = HAL_PSG & (!CPU_RD);
+        PSG_BDIR = HAL_PSG & CPU_RD;
         PSG_BC1 = HAL_PSG & CPU_A14;
         psgDataIn = cpuData;
         PSG_Cycle();
 
         // the bus reset line should ideally be reset externally
         //  but there is no way to inject that whilst in this loop
-        BUS_RESET = 0;
+        BUS_RESET = HIGH;
 
         // video output
         *(screen + column++) = tvColour[ULA_R] & tvBright[ULA_BRIGHT];
@@ -365,7 +368,7 @@ void SPECTRUM_TVScan(BYTE *screen)
 
 void SPECTRUM_Reset()
 {
-    BUS_RESET = 1;
+    BUS_RESET = LOW;
 }
 
 // audio -----------------------------------------------------------------------

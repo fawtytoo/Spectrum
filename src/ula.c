@@ -65,13 +65,13 @@ void ULA_Cycle()
 
     int             hc0 = hc & 1;
 
-    ULA_C = psg[0] & psg[1]; // psg clock
+    ULA_C = psg[0] | psg[1]; // psg clock
     psg[hc0] ^= 1;
 
-    ULA_PHICPU = hc0;
+    ULA_PHICPU = !hc0;
 
-    ULA_RAS = 0;
-    ULA_CAS = 0;
+    ULA_RAS = HIGH;
+    ULA_CAS = HIGH;
     ulaAddState = HIGH;
 
     if (hc < 256 && vc < 192)
@@ -86,12 +86,12 @@ void ULA_Cycle()
 
           case 2:
             ulaAddress = address[0];
-            ULA_RAS = 1;
+            ULA_RAS = LOW;
             ulaAddState = LOW;
             break;
 
           case 3:
-            ULA_CAS = 1;
+            ULA_CAS = LOW;
             ulaAddState = LOW;
             break;
 
@@ -101,7 +101,7 @@ void ULA_Cycle()
             break;
 
           case 5:
-            ULA_CAS = 1;
+            ULA_CAS = LOW;
             ulaAddState = LOW;
             break;
 
@@ -113,12 +113,12 @@ void ULA_Cycle()
             draw = 8;
             address[0]++;
             ulaAddress = address[0];
-            ULA_RAS = 1;
+            ULA_RAS = LOW;
             ulaAddState = LOW;
             break;
 
           case 7:
-            ULA_CAS = 1;
+            ULA_CAS = LOW;
             ulaAddState = LOW;
             break;
 
@@ -128,7 +128,7 @@ void ULA_Cycle()
             break;
 
           case 9:
-            ULA_CAS = 1;
+            ULA_CAS = LOW;
             ulaAddState = LOW;
             break;
 
@@ -149,36 +149,36 @@ void ULA_Cycle()
 
         if ((hc & 15) < 12)
         {
-            if (ULA_A14 || ULA_IORQ)
+            if (ULA_A14 || ULA_IORQ == LOW)
             {
-                ULA_PHICPU = 0;
-                if (ULA_IORQ && !(ULA_RD || ULA_WR))
+                ULA_PHICPU = HIGH;
+                if (ULA_IORQ == LOW && ULA_RD == HIGH && ULA_WR == HIGH)
                 {
-                    ULA_PHICPU = hc0;
+                    ULA_PHICPU = !hc0;
                 }
             }
         }
         else if (ULA_A14)
         {
-            ULA_CAS = 1;
+            ULA_CAS = LOW;
         }
     }
 
-    ULA_RAS |= (ULA_PHICPU & ULA_MREQ & ULA_A14);
-    ULA_CAS |= (ULA_PHICPU & ULA_MREQ & ULA_A14);
-    ULA_DRAMWE = ULA_PHICPU & ULA_MREQ & ULA_WR & ULA_A14;
-    ULA_ROMS = (!ULA_A14) & (!ULA_A15) & ULA_RD;
+    ULA_RAS &= (ULA_PHICPU | ULA_MREQ | (!ULA_A14));
+    ULA_CAS &= (ULA_PHICPU | ULA_MREQ | (!ULA_A14));
+    ULA_DRAMWE = ULA_PHICPU | ULA_MREQ | ULA_WR | (!ULA_A14);
+    ULA_ROMS = ULA_A14 | ULA_A15 | ULA_RD;
 
     ulaDataOut = 0xff;
     ulaState = HIGH;
-    if (ULA_IORQ)
+    if (ULA_IORQ == LOW)
     {
-        if (ULA_RD)
+        if (ULA_RD == LOW)
         {
             ulaDataOut = 0b10100000 | (ULA_EAR << 6) | ulaKeyData;
             ulaState = LOW;
         }
-        else if (ULA_WR)
+        else if (ULA_WR == LOW)
         {
             ulaBorder[0] = ulaDataIn & 7;
             ULA_MIC = (((ulaDataIn & 16) << 1) | (ulaDataIn & 8)) >> 3;
@@ -236,5 +236,5 @@ void ULA_Cycle()
         interrupt -= hc0;
     }
 
-    ULA_INT = interrupt > 0;
+    ULA_INT = !(interrupt > 0);
 }

@@ -427,17 +427,17 @@ void TAPE_Cycle()
     static int      rcvd = 0;
     static BYTE     size[2];
 
-    if (BUS_IORQ && BUS_WR && (!BUS_A15) && (!BUS_A1))
+    if (BUS_IORQ == LOW && BUS_WR == LOW && (!BUS_A15) && (!BUS_A1))
     {
         // we need to monitor if the 128k roms swap
         //  as we should only override the subroutines in the 48k rom
         rom48 = (busDataIn & 0x10) >> 4; // 0=128k, 1=48k
     }
 
-    BUS_ROMCS &= (!(BUS_RESET | exit));
-    exit &= BUS_ROMCS;
+    BUS_ROMCS |= ((!BUS_RESET) | exit);
+    exit &= (!BUS_ROMCS);
 
-    if ((!BUS_ROMCS) && rom48 && tapeFastSpeed && BUS_M1 && BUS_MREQ && BUS_RD)
+    if (BUS_ROMCS == HIGH && rom48 && tapeFastSpeed && BUS_M1 == LOW && BUS_MREQ == LOW && BUS_RD == LOW)
     {
         if (busAddress == 0x0556 || busAddress == 0x056c)
         {
@@ -452,12 +452,12 @@ void TAPE_Cycle()
             return;
         }
 
-        BUS_ROMCS = 1;
+        BUS_ROMCS = LOW;
     }
 
-    if (BUS_ROMCS)
+    if (BUS_ROMCS == LOW)
     {
-        if (BUS_MREQ && BUS_RD)
+        if (BUS_MREQ == LOW && BUS_RD == LOW)
         {
             if ((!BUS_A15) && (!BUS_A14))
             {
@@ -465,28 +465,28 @@ void TAPE_Cycle()
                 busState = LOW;
             }
 
-            if (busAddress == 0x056f && BUS_M1)
+            if (busAddress == 0x056f && BUS_M1 == LOW)
             {
                 if (curBlock->index > 0)
                 {
                     curBlock = curBlock->next;
                 }
             }
-            else if ((busAddress != 0x04ca && busAddress != 0x993) || (!BUS_M1))
+            else if ((busAddress != 0x04ca && busAddress != 0x993) || BUS_M1 == HIGH)
             {
                 return;
             }
 
             exit = 1;
         }
-        else if (BUS_IORQ && (!BUS_A6))
+        else if (BUS_IORQ == LOW && (!BUS_A6))
         {
-            if (BUS_RD && curBlock->index > 0 && curBlock->pos < curBlock->end)
+            if (BUS_RD == LOW && curBlock->index > 0 && curBlock->pos < curBlock->end)
             {
                 busDataOut &= *curBlock->pos++;
                 busState = LOW;
             }
-            else if (BUS_WR)
+            else if (BUS_WR == LOW)
             {
                 if (rcvd < 2)
                 {

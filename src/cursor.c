@@ -43,7 +43,7 @@ void Cursor_Input(int joy, int bit, int state)
 
 void Cursor_Read()
 {
-    if (BUS_IORQ && BUS_RD && (!BUS_A0))
+    if (BUS_IORQ == LOW && BUS_RD == LOW && (!BUS_A0))
     {
         if (!BUS_A11)
         {

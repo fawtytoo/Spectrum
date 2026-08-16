@@ -67,7 +67,7 @@ void ROM_Cycle()
     romData = 0xff;
     romState = HIGH;
 
-    if (ROM_CE && ROM_OE)
+    if (ROM_CE == LOW && ROM_OE == LOW)
     {
         romData = romBank[ROM_A14][romAddress];
         romState = LOW;
@@ -82,14 +82,14 @@ void MEM_Cycle(int index)
     memDataOut[index] = 0xff;
     memState[index] = HIGH;
 
-    if (MEM_RAS)
+    if (MEM_RAS == LOW)
     {
         bank->row = memAddress[index] & 0x00ff;
     }
-    if (MEM_CAS)
+    if (MEM_CAS == LOW)
     {
         bank->column = memAddress[index] & 0xff00;
-        if (MEM_WE)
+        if (MEM_WE == LOW)
         {
             *(bank->bank + bank->column + bank->row) = memDataIn;
         }
@@ -104,24 +104,24 @@ void MEM_Cycle(int index)
 // mapping ---------------------------------------------------------------------
 void MMU_Cycle()
 {
-    MMU_Q0 = (!MMU_CLR) & MMU_D0;   // bank
-    MMU_Q1 = (!MMU_CLR) & MMU_D1;   // page bit 0
-    MMU_Q2 = (!MMU_CLR) & MMU_D2;   // page bit 1
-    MMU_Q3 = (!MMU_CLR) & MMU_D3;   // video buffer
-    MMU_Q4 = (!MMU_CLR) & MMU_D4;   // rom chip select
-    MMU_Q5 = (!MMU_CLR) & MMU_D5;   // disable mmu
+    MMU_Q0 = MMU_CLR & MMU_D0; // bank
+    MMU_Q1 = MMU_CLR & MMU_D1; // page bit 0
+    MMU_Q2 = MMU_CLR & MMU_D2; // page bit 1
+    MMU_Q3 = MMU_CLR & MMU_D3; // video buffer
+    MMU_Q4 = MMU_CLR & MMU_D4; // rom select
+    MMU_Q5 = MMU_CLR & MMU_D5; // disable mmu
 }
 
 // HAL10H8CN -------------------------------------------------------------------
 void HAL_Cycle()
 {
-    HAL_PSG = (HAL_WR & (!HAL_A1) & HAL_IORQ & HAL_A15) | (HAL_RD & (!HAL_A1) & HAL_IORQ & HAL_A15);
+    HAL_PSG = ((!HAL_WR) & (!HAL_A1) & (!HAL_IORQ) & HAL_A15) | ((!HAL_RD) & (!HAL_A1) & (!HAL_IORQ) & HAL_A15);
 
     // this has been fixed to prevent reading port 0x7ffd
-    HAL_BANK = HAL_WR & (!HAL_RD) & (!HAL_A1) & HAL_IORQ & (!HAL_A15);
+    HAL_BANK = (!HAL_WR) & HAL_RD & (!HAL_A1) & (!HAL_IORQ) & (!HAL_A15);
 
     HAL_ULA14 = ((!HAL_A15) & HAL_A14) | (HAL_A15 & HAL_A14 & HAL_B0);
-    HAL_ULA15 = (HAL_A15 & (!HAL_A14)) | (HAL_A15 & HAL_A14 & (!HAL_B0)) | HAL_RFSH;
+    HAL_ULA15 = (HAL_A15 & (!HAL_A14)) | (HAL_A15 & HAL_A14 & (!HAL_B0)) | (!HAL_RFSH);
 
     HAL_UA14 = HAL_A15 & HAL_A14 & (!HAL_B0) & HAL_B2;
     HAL_UA15 = (HAL_A15 & (!HAL_A14)) | (HAL_A15 & HAL_A14 & (!HAL_B0) & HAL_B1);
@@ -133,7 +133,7 @@ void HAL_Cycle()
 // PCF1306P --------------------------------------------------------------------
 void PCF_Cycle()
 {
-    PCF_CAS = (PCF_RD | PCF_WR) & PCF_A15 & PCF_MREQ;
+    PCF_CAS = (!((!(PCF_RD & PCF_WR)) & PCF_A15)) | PCF_MREQ;
 
     pcfAddressOut[0] = (PCF_TS1 << 15) | (PCF_TS2 << 14) | pcfAddressIn;
     pcfAddressOut[1] = pcfAddressIn;

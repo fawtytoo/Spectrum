@@ -39,7 +39,7 @@
 #define ROMPIN_D5       17  // <-
 #define ROMPIN_D6       18  // <-
 #define ROMPIN_D7       19  // <-
-#define ROMPIN_CE       20  // <-   ULA_ROMS
+#define ROMPIN_CE       20  // <-   ULA_ROMS | (!BUS_ROMCS)
 #define ROMPIN_A10      21  // <-
 #define ROMPIN_OE       22  // <-   CPU_MREQ
 #define ROMPIN_A11      23  // <-
@@ -118,7 +118,7 @@ extern short            mmuPin[16];
 #define HALPIN_A15      1   // <-   CPU_A15
 #define HALPIN_A14      2   // <-   CPU_A14
 #define HALPIN_A1       3   // <-   CPU_A1
-#define HALPIN_IORQ     4   // <-   CPU_IOREQ
+#define HALPIN_IORQ     4   // <-   CPU_IORQ
 #define HALPIN_B0       5   // <-   MMU_Q0
 #define HALPIN_B1       6   // <-   MMU_Q1
 #define HALPIN_B2       7   // <-   MMU_Q2

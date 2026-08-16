@@ -150,7 +150,7 @@ static const BYTE       lutSZP[256] =
 #define CYCLEINC(i)     cpuOpCycleInc = i
 #define OPCYCLE(c)      CYCLEINC(0); cpuOpCycle[0] = c
 #define M1_FETCH(t)     cpuOpTable = t; OPCYCLE(2)
-#define OP_FETCH        M1_FETCH(0); USE_HL; if (CPU_INT & intFF1) { intFF1 = intFF2 = 0; OPCYCLE(6); }
+#define OP_FETCH        M1_FETCH(0); USE_HL; if (CPU_INT == LOW && intFF1) { intFF1 = intFF2 = 0; OPCYCLE(6); }
 #define IRh             (cpuIR >> 3) & 7
 
 #define NOP             25
@@ -260,12 +260,12 @@ static const int        cpuOp[4][256] =
 #define BUS_ADD(a)          cpuAddress = a; DEMUX
 #define BUS_ADD_DATA(a, d)  BUS_ADD(a); cpuData = d
 
-#define MEM_READ(a)         mreq = 1; CPU_RD = 1; BUS_ADD(a)
-#define MEM_WRITE(a, d)     mreq = 1; CPU_WR = 1; BUS_ADD_DATA(a, d)
-#define IO_READ             iorq = 3; CPU_RD = 1; cpuData = 0xff
-#define IO_WRITE            iorq = 3; CPU_WR = 1
+#define MEM_READ(a)         mreq = 1; CPU_RD = LOW; BUS_ADD(a)
+#define MEM_WRITE(a, d)     mreq = 1; CPU_WR = LOW; BUS_ADD_DATA(a, d)
+#define IO_READ             iorq = 3; CPU_RD = LOW; cpuData = 0xff
+#define IO_WRITE            iorq = 3; CPU_WR = LOW
 
-#define MEM_REFRESH         mreq = 1; CPU_RFSH = 1; BUS_ADD(regIR); regR = (regR & 128) | ((regR + 1) & 127)
+#define MEM_REFRESH         mreq = 1; CPU_RFSH = LOW; BUS_ADD(regIR); regR = (regR & 128) | ((regR + 1) & 127)
 
 #define DISPLACE(d)         ((d & 127) - (d & 128))
 #define BIT(b)              (1 << (b))
@@ -468,23 +468,23 @@ void CPU_Cycle()
         mreq = 0;
         BUS_ADD(0x0000);
     }
-    CPU_RD = 0;
-    CPU_WR = 0;
-    CPU_M1 = 0;
-    CPU_RFSH = 0;
+    CPU_RD = HIGH;
+    CPU_WR = HIGH;
+    CPU_M1 = HIGH;
+    CPU_RFSH = HIGH;
 
     cpuOpCycle[0] += cpuOpCycleInc;
 
     CYCLEINC(1);
 
-    switch (cpuOpCycle[CPU_RESET])
+    switch (cpuOpCycle[!CPU_RESET])
     {
       case 0: // RESET
-        OPCYCLE(1); CPU_HALT = 0; intFF1 = intFF2 = 0; intMode = 0; regAF = 0xffff; regSP = 0xffff; break;
+        OPCYCLE(1); CPU_HALT = HIGH; intFF1 = intFF2 = 0; intMode = 0; regAF = 0xffff; regSP = 0xffff; break;
       case 1:
         regPC = 0; regIR = 0; OP_FETCH; break;
       case 2: // M1_FETCH
-        CPU_M1 = 1; MEM_READ(regPC); regPC += (!CPU_HALT); CYCLEINC(1 + CPU_HALT); break;
+        CPU_M1 = LOW; MEM_READ(regPC); regPC += CPU_HALT; CYCLEINC(1 + (!CPU_HALT)); break;
       case 3:
         cpuIR = cpuData; CYCLEINC(2); break;
       case 4:
@@ -492,11 +492,11 @@ void CPU_Cycle()
       case 5:
         MEM_REFRESH; OPCYCLE(cpuOp[cpuOpTable][cpuIR]); break;
       case 6: // INTERRUPT (13 7,3,3)
-        CPU_M1 = 1; break;
+        CPU_M1 = LOW; break;
       case 7:
-        CPU_HALT = 0; break;
+        CPU_HALT = HIGH; break;
       case 8:
-        CPU_M1 = 1; iorq = 1; break;
+        CPU_M1 = LOW; iorq = 1; break;
       case 9:
         regW = regI; regZ = cpuData; break;
       case 10:
@@ -1496,7 +1496,7 @@ void CPU_Cycle()
       case 507:
         OP_FETCH; break;
       case 508: // halt 4(4)
-        CPU_HALT = 1; OP_FETCH; break;
+        CPU_HALT = LOW; OP_FETCH; break;
       case 509: // ld (hl),a 7(4,3) ld (ix/iy+D),a 19(4,4,3,5,3)
         regWZ = regHLx; if (usingHL) { CYCLEINC(9); } break;
       case 510:
@@ -4261,6 +4261,6 @@ void CPU_Cycle()
         regV |= BIT(IRh); regA = regV; CYCLEINC(-9); break;
     }
 
-    CPU_IORQ = iorq > 0;
-    CPU_MREQ = mreq > 0;
+    CPU_IORQ = !(iorq > 0);
+    CPU_MREQ = !(mreq > 0);
 }
