@@ -3381,18 +3381,18 @@ void CPU_Cycle()
         regBC--; SET_PF(regB | regC); break;
       case 1450:
         regF = regQ; OP_FETCH; break;
-      case 1451: // ini 16(4,4,5,3)
+      case 1451: // ini 16(4,4,1,4,3)
         break;
       case 1452:
-        BUS_ADD(regBC); break;
+        regB--; break;
       case 1453:
-        IO_READ; regB--; break;
+        BUS_ADD(regBC); break;
       case 1454:
-        break;
+        IO_READ; break;
       case 1455:
-        regV = cpuData; break;
-      case 1456:
         break;
+      case 1456:
+        regV = cpuData; break;
       case 1457:
         MEM_WRITE(regHL, regV); break;
       case 1458:
@@ -3453,18 +3453,18 @@ void CPU_Cycle()
         regBC--; SET_PF(regB | regC); break;
       case 1486:
         regF = regQ; OP_FETCH; break;
-      case 1487: // ind 16(4,4,5,3)
+      case 1487: // ind 16(4,4,1,4,3)
         break;
       case 1488:
-        BUS_ADD(regBC); break;
+        regB--; break;
       case 1489:
-        IO_READ; regB--; break;
+        BUS_ADD(regBC); break;
       case 1490:
-        break;
+        IO_READ; break;
       case 1491:
-        regV = cpuData; break;
-      case 1492:
         break;
+      case 1492:
+        regV = cpuData; break;
       case 1493:
         MEM_WRITE(regHL, regV); break;
       case 1494:
@@ -3545,18 +3545,18 @@ void CPU_Cycle()
         regPC -= 2; break;
       case 1532:
         OP_FETCH; break;
-      case 1533: // inir 16(4,4,5,3) 21(4,4,5,3,5)
+      case 1533: // inir 16(4,4,1,4,3) 21(4,4,1,4,3,5)
         break;
       case 1534:
-        BUS_ADD(regBC); break;
+        regB--; break;
       case 1535:
-        IO_READ; regB--; break;
+        BUS_ADD(regBC); break;
       case 1536:
-        break;
+        IO_READ; break;
       case 1537:
-        regV = cpuData; break;
-      case 1538:
         break;
+      case 1538:
+        regV = cpuData; break;
       case 1539:
         MEM_WRITE(regHL, regV); break;
       case 1540:
@@ -3657,18 +3657,18 @@ void CPU_Cycle()
         regPC -= 2; break;
       case 1588:
         OP_FETCH; break;
-      case 1589: // indr 16(4,4,5,3) 21(4,4,5,3,5)
+      case 1589: // indr 16(4,4,1,4,3) 21(4,4,1,4,3,5)
         break;
       case 1590:
-        BUS_ADD(regBC); break;
+        regB--; break;
       case 1591:
-        IO_READ; regB--; break;
+        BUS_ADD(regBC); break;
       case 1592:
-        break;
+        IO_READ; break;
       case 1593:
-        regV = cpuData; break;
-      case 1594:
         break;
+      case 1594:
+        regV = cpuData; break;
       case 1595:
         MEM_WRITE(regHL, regV); break;
       case 1596:
