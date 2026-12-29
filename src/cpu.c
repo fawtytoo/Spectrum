@@ -2040,23 +2040,23 @@ void CPU_Cycle()
       case 779:
         break;
       case 780:
-        regWZ += DISPLACE(cpuData); break;
+        break;
       case 781:
-        MEM_READ(regWZ); break;
+        regWZ += DISPLACE(cpuData); MEM_READ(regPC++); break;
       case 782:
         break;
       case 783:
-        regV = cpuData; break; // regV required for final part of instruction
+        cpuIR = cpuData; break;
       case 784:
         break;
       case 785:
         break;
       case 786:
-        MEM_READ(regPC++); break;
+        MEM_READ(regWZ); break; // required for final part of instruction
       case 787:
         break;
       case 788:
-        cpuIR = cpuData; OPCYCLE(cpuOp[3][cpuIR]); break;
+        regV = cpuData; OPCYCLE(cpuOp[3][cpuIR]); break;
       case 789: // call z,NN 10(4,3,3) 17(4,3,4,3,3)
         break;
       case 790:
