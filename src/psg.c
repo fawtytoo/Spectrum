@@ -156,14 +156,14 @@ static void PSG_SetData(BYTE data)
 }
 
 // generate --------------------------------------------------------------------
-static int Lambda_Frequency(int lambda)
+static int Lambda_Frequency(int lambda, int rate)
 {
     if (lambda == 0)
     {
         lambda = 1;
     }
 
-    return lambda * 16;
+    return lambda * rate;
 }
 
 static int PSG_Generate(PSGCHAN *chan, BYTE mixer)
@@ -173,7 +173,7 @@ static int PSG_Generate(PSGCHAN *chan, BYTE mixer)
 
     if (chan->lambda == 0)
     {
-        chan->lambda = Lambda_Frequency(*chan->h * 256 + *chan->l);
+        chan->lambda = Lambda_Frequency(*chan->h * 256 + *chan->l, 8);
         chan->phase ^= 1;
     }
     chan->lambda--;
@@ -233,7 +233,7 @@ void PSG_Cycle()
 
     if (psgNoiseLambda == 0)
     {
-        psgNoiseLambda = Lambda_Frequency(psgData[REG_NOISE]);
+        psgNoiseLambda = Lambda_Frequency(psgData[REG_NOISE], 32);
         bit = (psgNoiseSeed ^ (psgNoiseSeed >> 3)) & 1;
         psgNoiseSeed = (psgNoiseSeed >> 1) | (bit << 16);
         psgNoisePhase ^= bit;
@@ -242,7 +242,7 @@ void PSG_Cycle()
 
     if (psgEnvLambda == 0)
     {
-        psgEnvLambda = Lambda_Frequency(psgData[REG_ENV_H] * 256 + psgData[REG_ENV_L]);
+        psgEnvLambda = Lambda_Frequency(psgData[REG_ENV_H] * 256 + psgData[REG_ENV_L], 16);
         psgEnvVolume = psgEnvelope[psgData[REG_ENV_SHAPE]][psgEnvPos];
         psgEnvPos++;
         if (psgEnvPos == 48)
