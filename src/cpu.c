@@ -100,11 +100,15 @@ static int          regFF[4] = {0, 2, 4, 5};
 // flags -----------------------------------------------------------------------
 #define SF              128
 #define ZF              64
+#define YF              32
 #define HF              16
+#define XF              8
 #define PF              4
 #define VF              PF
 #define NF              2
 #define CF              1
+
+#define YXF             (YF | XF)
 
 #define IS_SF(b)        ((b) & SF)
 #define IS_ZF(b)        (IS_SZP(b) & ZF)
@@ -112,7 +116,9 @@ static int          regFF[4] = {0, 2, 4, 5};
 #define IS_VF(b)        (((b) >> 5) & VF)                       // VF = SF
 #define IS_CF(b)        ((b) & CF)
 
-#define SET_PF(b)       regQ |= (((IS_SZP(b) ^ ZF) >> 4) & PF)  // PF = !ZF
+#define IS_YXF(b)       ((b) & YXF)
+
+#define SET_PF(b)       (((IS_SZP(b) ^ ZF) >> 4) & PF)  // PF = !ZF
 #define IFF2_PF         ((intFF2 << 2) & PF)
 
 #define QFLAG(f)        (regQ & (f))
@@ -287,7 +293,7 @@ static void ALU_Add(BYTE a, BYTE b, BYTE c)
     d[1] = (a >> 4) + (b >> 4) + (d[0] >> 4);
     regV = (d[1] << 4) | (d[0] & 0x0f);
 
-    regQ = IS_SF(regV) | QFLAG(IS_ZF(regV)) | IS_HF(d[0]) | IS_VF((a ^ regV) & (b ^ regV)) | QFLAG(NF) | IS_CF(d[1] >> 4);
+    regQ = IS_YXF(regV) | IS_SF(regV) | QFLAG(IS_ZF(regV)) | IS_HF(d[0]) | IS_VF((a ^ regV) & (b ^ regV)) | QFLAG(NF) | IS_CF(d[1] >> 4);
 }
 
 static void ALU_Sub(BYTE a, BYTE b, BYTE c)
@@ -298,35 +304,35 @@ static void ALU_Sub(BYTE a, BYTE b, BYTE c)
     d[1] = (a >> 4) - (b >> 4) - ((d[0] >> 4) & 1);
     regV = (d[1] << 4) | (d[0] & 0x0f);
 
-    regQ = IS_SF(regV) | QFLAG(IS_ZF(regV)) | IS_HF(d[0]) | IS_VF((a ^ regV) & (~(b ^ regV))) | NF | IS_CF(d[1] >> 4);
+    regQ = IS_YXF(regV) | IS_SF(regV) | QFLAG(IS_ZF(regV)) | IS_HF(d[0]) | IS_VF((a ^ regV) & (~(b ^ regV))) | NF | IS_CF(d[1] >> 4);
 }
 
 static void ALU_And()
 {
     regV &= regA;
-    regQ = IS_SZP(regV) | HF;
+    regQ = IS_YXF(regV) | IS_SZP(regV) | HF;
     regAF = regVQ;
 }
 
 static void ALU_Xor()
 {
     regV ^= regA;
-    regQ = IS_SZP(regV);
+    regQ = IS_YXF(regV) | IS_SZP(regV);
     regAF = regVQ;
 }
 
 static void ALU_Or()
 {
     regV |= regA;
-    regQ = IS_SZP(regV);
+    regQ = IS_YXF(regV) | IS_SZP(regV);
     regAF = regVQ;
 }
 
-static void ALU_Cp()
+static void ALU_Cp(BYTE reg)
 {
     regQ = ZF;
-    ALU_Sub(regA, regV, 0);
-    regF = regQ;
+    ALU_Sub(regA, reg, 0);
+    regF = IS_YXF(reg) | QFLAG(~YXF);
 }
 
 static void ALU_Inc()
@@ -348,7 +354,7 @@ static void ALU_RLC()
     regQ = regV >> 7;
     regV <<= 1;
     regV |= regQ;
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_RRC()
@@ -356,7 +362,7 @@ static void ALU_RRC()
     regQ = regV & 1;
     regV >>= 1;
     regV |= (regQ << 7);
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_RL()
@@ -364,7 +370,7 @@ static void ALU_RL()
     regQ = regV >> 7;
     regV <<= 1;
     regV |= FFLAG(CF);
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_RR()
@@ -372,21 +378,21 @@ static void ALU_RR()
     regQ = regV & 1;
     regV >>= 1;
     regV |= (FFLAG(CF) << 7);
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_SLA()
 {
     regQ = regV >> 7;
     regV <<= 1;
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_SRA()
 {
     regQ = regV & 1;
     regV = (regV >> 1) | (regV & 128);
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_SLL()
@@ -394,23 +400,23 @@ static void ALU_SLL()
     regQ = regV >> 7;
     regV <<= 1;
     regV |= 1;
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
 static void ALU_SRL()
 {
     regQ = regV & 1;
     regV >>= 1;
-    regQ |= IS_SZP(regV);
+    regQ |= IS_YXF(regV) | IS_SZP(regV);
 }
 
-static void ALU_Bit()
+static void ALU_Bit(BYTE reg)
 {
     regQ = HF | FFLAG(CF);
-    regV &= BIT(IRh);
+    regV = reg & BIT(IRh);
     regQ |= (IS_SZP(regV) & (~PF));
     regQ |= (QFLAG(ZF) >> 4);       // PF = ZF
-    regF = regQ;
+    regQ |= IS_YXF(reg);
 }
 
 static void ALU_DAA()
@@ -421,7 +427,7 @@ static void ALU_DAA()
     regV += ((0x60 + (QFLAG(NF) << 5)) & (0x00 - QFLAG(CF)));
     regV += (((0x06 ^ (0x00 - QFLAG(NF))) + QFLAG(NF)) & (0x00 - (QFLAG(HF) >> 4)));
 
-    regQ = IS_SZP(regV) | IS_HF(regV ^ regA) | QFLAG(NF | CF);
+    regQ = IS_YXF(regV) | IS_SZP(regV) | IS_HF(regV ^ regA) | QFLAG(NF | CF);
     regAF = regVQ;
 }
 
@@ -548,7 +554,7 @@ void CPU_Cycle()
       case 45:
         regB = cpuData; OP_FETCH; break;
       case 46: // rlca 4(4)
-        regV = regA; ALU_RLC(); regQ = FFLAG(SF | ZF | PF) | QFLAG(HF | NF | CF); regAF = regVQ; OP_FETCH; break;
+        regV = regA; ALU_RLC(); regA = regV; regF = FFLAG(SF | ZF | PF) | QFLAG(YXF | HF | NF | CF); OP_FETCH; break;
       case 47: // ex af,af' 4(4)
         regFF[0] ^= 1; regAFu = &regMain[regFF[0]]; OP_FETCH; break;
       case 48: // add hl,bc 11(4,4,3) add ix/iy,bc 15(4,4,4,3)
@@ -564,7 +570,7 @@ void CPU_Cycle()
       case 53:
         ALU_Add(regHx, regB, QFLAG(CF)); break;
       case 54:
-        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(HF | NF | CF); break;
+        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(YXF | HF | NF | CF); break;
       case 55:
         OP_FETCH; break;
       case 56: // ld a,(bc) 7(4,3)
@@ -594,7 +600,7 @@ void CPU_Cycle()
       case 68:
         regC = cpuData; OP_FETCH; break;
       case 69: // rrca 4(4)
-        regV = regA; ALU_RRC(); regQ = FFLAG(SF | ZF | PF) | QFLAG(HF | NF | CF); regAF = regVQ; OP_FETCH; break;
+        regV = regA; ALU_RRC(); regQ = FFLAG(SF | ZF | PF) | QFLAG(YXF | HF | NF | CF); regAF = regVQ; OP_FETCH; break;
       case 70: // djnz D 8(5,3) 13(5,3,5)
         break;
       case 71:
@@ -656,7 +662,7 @@ void CPU_Cycle()
       case 99:
         regD = cpuData; OP_FETCH; break;
       case 100: // rla 4(4)
-        regV = regA; ALU_RL(); regQ = FFLAG(SF | ZF | PF) | QFLAG(HF | NF | CF); regAF = regVQ; OP_FETCH; break;
+        regV = regA; ALU_RL(); regQ = FFLAG(SF | ZF | PF) | QFLAG(YXF | HF | NF | CF); regAF = regVQ; OP_FETCH; break;
       case 101: // jr D 12(4,3,5)
         break;
       case 102:
@@ -688,7 +694,7 @@ void CPU_Cycle()
       case 115:
         ALU_Add(regHx, regD, QFLAG(CF)); break;
       case 116:
-        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(HF | NF | CF); break;
+        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(YXF | HF | NF | CF); break;
       case 117:
         OP_FETCH; break;
       case 118: // ld a,(de) 7(4,3)
@@ -718,7 +724,7 @@ void CPU_Cycle()
       case 130:
         regE = cpuData; OP_FETCH; break;
       case 131: // rra 4(4)
-        regV = regA; ALU_RR(); regQ = FFLAG(SF | ZF | PF) | QFLAG(HF | NF | CF); regAF = regVQ; OP_FETCH; break;
+        regV = regA; ALU_RR(); regQ = FFLAG(SF | ZF | PF) | QFLAG(YXF | HF | NF | CF); regAF = regVQ; OP_FETCH; break;
       case 132: // jr nz,D 7(4,3) 12(4,3,5)
         break;
       case 133:
@@ -828,7 +834,7 @@ void CPU_Cycle()
       case 185:
         ALU_Add(regHx, regHx, QFLAG(CF)); break;
       case 186:
-        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(HF | NF | CF); break;
+        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(YXF | HF | NF | CF); break;
       case 187:
         OP_FETCH; break;
       case OP2A: // ld hl,(NN) 16(4,3,3,3,3) ld ix/iy,(NN) 20(4,4,3,3,3,3) NOTE: also ED 6B
@@ -876,7 +882,7 @@ void CPU_Cycle()
       case 209:
         regLx = cpuData; OP_FETCH; break;
       case 210: // cpl 4(4)
-        regV = regA ^ 255; regQ = regF | (HF | NF); regAF = regVQ; OP_FETCH; break;
+        regV = regA ^ 255; regQ = IS_YXF(regV) | FFLAG(~YXF) | (HF | NF); regAF = regVQ; OP_FETCH; break;
       case 211: // jr nc,D 7(4,3) 12(4,3,5)
         break;
       case 212:
@@ -1024,7 +1030,7 @@ void CPU_Cycle()
       case 283:
         OP_FETCH; break;
       case 284: // scf 4(4)
-        regF = FFLAG(~(HF | NF)) | CF; OP_FETCH; break;
+        regQ = regF = IS_YXF((regQ ^ regF) | regA) | FFLAG(SF | ZF | PF) | CF; OP_FETCH; break;
       case 285: // jr c,D 7(4,3) 12(4,3,5)
         break;
       case 286:
@@ -1056,7 +1062,7 @@ void CPU_Cycle()
       case 299:
         ALU_Add(regHx, regSPh, QFLAG(CF)); break;
       case 300:
-        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(HF | NF | CF); break;
+        regHx = regV; regF = FFLAG(SF | ZF | VF) | QFLAG(YXF | HF | NF | CF); break;
       case 301:
         OP_FETCH; break;
       case 302: // ld a,(NN) 13(4,3,3,3)
@@ -1098,7 +1104,7 @@ void CPU_Cycle()
       case 320:
         regA = cpuData; OP_FETCH; break;
       case 321: // ccf 4(4)
-        regF = (FFLAG(~(HF | NF)) | (FFLAG(CF) << 4 /* HF <- CF */)) ^ CF; OP_FETCH; break;
+        regQ = regF = (IS_YXF((regQ ^ regF) | regA) | (FFLAG(SF | ZF | PF | CF) | (FFLAG(CF) << 4 /* HF */))) ^ CF; OP_FETCH; break;
       case 322: // ld b,b 4(4)
         regB = regB; OP_FETCH; break;
       case 323: // ld b,c 4(4)
@@ -1802,17 +1808,17 @@ void CPU_Cycle()
       case 672: // or a 4(4)
         regV = regA; ALU_Or(); OP_FETCH; break;
       case 673: // cp b 4(4)
-        regV = regB; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regB); OP_FETCH; break;
       case 674: // cp c 4(4)
-        regV = regC; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regC); OP_FETCH; break;
       case 675: // cp d 4(4)
-        regV = regD; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regD); OP_FETCH; break;
       case 676: // cp e 4(4)
-        regV = regE; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regE); OP_FETCH; break;
       case 677: // cp h 4(4) cp ixh/iyh 8(4,4)
-        regV = regHx; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regHx); OP_FETCH; break;
       case 678: // cp l 4(4) cp ixl/iyl 8(4,4)
-        regV = regLx; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regLx); OP_FETCH; break;
       case 679: // cp (hl) 7(4,3) cp (ix/iy+D) 19(4,4,3,5,3)
         regWZ = regHLx; if (usingHL) { CYCLEINC(9); } break;
       case 680:
@@ -1836,9 +1842,9 @@ void CPU_Cycle()
       case 689:
         break;
       case 690:
-        regV = cpuData; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(cpuData); OP_FETCH; break;
       case 691: // cp a 4(4)
-        regV = regA; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(regA); OP_FETCH; break;
       case 692: // ret nz 5(5) 11(5,3,3)
         break;
       case 693:
@@ -2764,7 +2770,7 @@ void CPU_Cycle()
       case 1153:
         break;
       case 1154:
-        regV = cpuData; ALU_Cp(); OP_FETCH; break;
+        ALU_Cp(cpuData); OP_FETCH; break;
       case 1155: // rst 38h 11(5,3,3)
         break;
       case 1156:
@@ -2790,7 +2796,7 @@ void CPU_Cycle()
       case 1166:
         break;
       case 1167:
-        regB = cpuData; regF = IS_SZP(regB) | FFLAG(CF); OP_FETCH; break;
+        regB = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regB) | FFLAG(CF); OP_FETCH; break;
       case 1168: // out (c),b 12(4,4,4)
         break;
       case 1169:
@@ -2874,7 +2880,7 @@ void CPU_Cycle()
       case 1208:
         break;
       case 1209:
-        regC = cpuData; regF = IS_SZP(regC) | FFLAG(CF); OP_FETCH; break;
+        regC = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regC) | FFLAG(CF); OP_FETCH; break;
       case 1210: // out (c),c 12(4,4,4)
         break;
       case 1211:
@@ -2954,7 +2960,7 @@ void CPU_Cycle()
       case 1248:
         break;
       case 1249:
-        regD = cpuData; regF = IS_SZP(regD) | FFLAG(CF); OP_FETCH; break;
+        regD = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regD) | FFLAG(CF); OP_FETCH; break;
       case 1250: // out (c),d 12(4,4,4)
         break;
       case 1251:
@@ -3010,7 +3016,7 @@ void CPU_Cycle()
       case 1276: // im 1 8(4,4)
         intMode = 1; OP_FETCH; break;
       case 1277: // ld a,i 9(4,5)
-        regV = regI; regQ = (IS_SZP(regV) & (~PF)) | IFF2_PF | FFLAG(CF); break;
+        regV = regI; regQ = IS_YXF(regV) | (IS_SZP(regV) & (~PF)) | IFF2_PF | FFLAG(CF); break;
       case 1278:
         regAF = regVQ; OP_FETCH; break;
       case 1279: // in e,(c) 12(4,4,4)
@@ -3022,7 +3028,7 @@ void CPU_Cycle()
       case 1282:
         break;
       case 1283:
-        regE = cpuData; regF = IS_SZP(regE) | FFLAG(CF); OP_FETCH; break;
+        regE = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regE) | FFLAG(CF); OP_FETCH; break;
       case 1284: // out (c),e 12(4,4,4)
         break;
       case 1285:
@@ -3078,7 +3084,7 @@ void CPU_Cycle()
       case 1310: // im 2 8(4,4)
         intMode = 2; OP_FETCH; break;
       case 1311: // ld a,r 9(4,5)
-        regV = regR; regQ = (IS_SZP(regV) & (~PF)) | IFF2_PF | FFLAG(CF); break;
+        regV = regR; regQ = IS_YXF(regV) | (IS_SZP(regV) & (~PF)) | IFF2_PF | FFLAG(CF); break;
       case 1312:
         regAF = regVQ; OP_FETCH; break;
       case 1313: // in h,(c) 12(4,4,4)
@@ -3090,7 +3096,7 @@ void CPU_Cycle()
       case 1316:
         break;
       case 1317:
-        regH = cpuData; regF = IS_SZP(regH) | FFLAG(CF); OP_FETCH; break;
+        regH = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regH) | FFLAG(CF); OP_FETCH; break;
       case 1318: // out (c),h 12(4,4,4)
         break;
       case 1319:
@@ -3138,7 +3144,7 @@ void CPU_Cycle()
       case 1340:
         break;
       case 1341:
-        regA = (regA & 0xf0) | (regV & 0x0f); regF = IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
+        regA = (regA & 0xf0) | (regV & 0x0f); regF = IS_YXF(regA) | IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
       case 1342: // in l,(c) 12(4,4,4)
         break;
       case 1343:
@@ -3148,7 +3154,7 @@ void CPU_Cycle()
       case 1345:
         break;
       case 1346:
-        regL = cpuData; regF = IS_SZP(regL) | FFLAG(CF); OP_FETCH; break;
+        regL = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regL) | FFLAG(CF); OP_FETCH; break;
       case 1347: // out (c),l 12(4,4,4)
         break;
       case 1348:
@@ -3196,7 +3202,7 @@ void CPU_Cycle()
       case 1369:
         break;
       case 1370:
-        regA = (regA & 0xf0) | (regV >> 4); regF = IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
+        regA = (regA & 0xf0) | (regV >> 4); regF = IS_YXF(regA) | IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
       case 1371: // in (c) 12(4,4,4)
         break;
       case 1372:
@@ -3206,7 +3212,7 @@ void CPU_Cycle()
       case 1374:
         break;
       case 1375:
-        regF = IS_SZP(cpuData) | FFLAG(CF); OP_FETCH; break;
+        regF = IS_YXF(cpuData) | IS_SZP(cpuData) | FFLAG(CF); OP_FETCH; break;
       case 1376: // out (c),0 12(4,4,4)
         break;
       case 1377:
@@ -3268,7 +3274,7 @@ void CPU_Cycle()
       case 1405:
         break;
       case 1406:
-        regA = cpuData; regF = IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
+        regA = cpuData; regF = IS_YXF(cpuData) | IS_SZP(regA) | FFLAG(CF); OP_FETCH; break;
       case 1407: // out (c),a 12(4,4,4)
         break;
       case 1408:
@@ -3328,17 +3334,17 @@ void CPU_Cycle()
       case 1435:
         regHL++; break;
       case 1436:
-        regV = cpuData; break;
+        regQ = ZF; ALU_Add(regA, cpuData, 0); break;
       case 1437:
-        MEM_WRITE(regDE, regV); break;
+        MEM_WRITE(regDE, cpuData); break;
       case 1438:
         regDE++; break;
       case 1439:
-        regQ = FFLAG(SF | ZF | CF); break;
+        regF = ((regV << 4) & YF) | (regV & XF) | FFLAG(SF | ZF | CF); break;
       case 1440:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1441:
-        regF = regQ; OP_FETCH; break;
+        regF |= SET_PF(regB | regC); OP_FETCH; break;
       case 1442: // cpi 16(4,4,3,5)
         break;
       case 1443:
@@ -3346,53 +3352,53 @@ void CPU_Cycle()
       case 1444:
         regHL++; break;
       case 1445:
-        regV = cpuData; break;
+        break;
       case 1446:
-        regQ = ZF; ALU_Sub(regA, regV, 0); break;
+        regQ = ZF; ALU_Sub(regA, cpuData, 0); break;
       case 1447:
-        regQ = QFLAG(~(CF | PF)) | FFLAG(CF); break;
+        regV -= (QFLAG(HF) >> 4); regF = ((regV << 4) & YF) | (regV & XF) | QFLAG(~(YXF | CF | PF)) | FFLAG(CF); break;
       case 1448:
         break;
       case 1449:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1450:
-        regF = regQ; OP_FETCH; break;
+        regF |= SET_PF(regB | regC); OP_FETCH; break;
       case 1451: // ini 16(4,4,1,4,3)
         break;
       case 1452:
-        regB--; break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1453:
-        BUS_ADD(regBC); break;
+        regB = regV; BUS_ADD(regBC); break;
       case 1454:
         IO_READ; break;
       case 1455:
         break;
       case 1456:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1457:
-        MEM_WRITE(regHL, regV); break;
+        MEM_WRITE(regHL, cpuData); break;
       case 1458:
-        regHL++; regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, (regC + 1), 0); regHL++; break;
       case 1459:
-        regF = regQ; OP_FETCH; break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); OP_FETCH; break;
       case 1460: // outi 16(4,5,3,4)
         break;
       case 1461:
-        break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1462:
-        MEM_READ(regHL); regB--; break;
+        regB = regV; MEM_READ(regHL); break;
       case 1463:
         regHL++; break;
       case 1464:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1465:
-        BUS_ADD_DATA(regBC, regV); break;
+        BUS_ADD_DATA(regBC, cpuData); break;
       case 1466:
         IO_WRITE; break;
       case 1467:
-        regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, regL, 0); break;
       case 1468:
-        regF = regQ; OP_FETCH; break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); OP_FETCH; break;
       case 1469: // ldd 16(4,4,3,5)
         break;
       case 1470:
@@ -3400,17 +3406,17 @@ void CPU_Cycle()
       case 1471:
         regHL--; break;
       case 1472:
-        regV = cpuData; break;
+        regQ = ZF; ALU_Add(regA, cpuData, 0); break;
       case 1473:
-        MEM_WRITE(regDE, regV); break;
+        MEM_WRITE(regDE, cpuData); break;
       case 1474:
         regDE--; break;
       case 1475:
-        regQ = FFLAG(SF | ZF | CF); break;
+        regF = ((regV << 4) & YF) | (regV & XF) | FFLAG(SF | ZF | CF); break;
       case 1476:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1477:
-        regF = regQ; OP_FETCH; break;
+        regF |= SET_PF(regB | regC); OP_FETCH; break;
       case 1478: // cpd 16(4,4,3,5)
         break;
       case 1479:
@@ -3418,53 +3424,53 @@ void CPU_Cycle()
       case 1480:
         regHL--; break;
       case 1481:
-        regV = cpuData; break;
+        break;
       case 1482:
-        regQ = ZF; ALU_Sub(regA, regV, 0); break;
+        regQ = ZF; ALU_Sub(regA, cpuData, 0); break;
       case 1483:
-        regQ = QFLAG(~(CF | PF)) | FFLAG(CF); break;
+        regV -= (QFLAG(HF) >> 4); regF = ((regV << 4) & YF) | (regV & XF) | QFLAG(~(YXF | CF | PF)) | FFLAG(CF); break;
       case 1484:
         break;
       case 1485:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1486:
-        regF = regQ; OP_FETCH; break;
+        regF |= SET_PF(regB | regC); OP_FETCH; break;
       case 1487: // ind 16(4,4,1,4,3)
         break;
       case 1488:
-        regB--; break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1489:
-        BUS_ADD(regBC); break;
+        regB = regV; BUS_ADD(regBC); break;
       case 1490:
         IO_READ; break;
       case 1491:
         break;
       case 1492:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1493:
-        MEM_WRITE(regHL, regV); break;
+        MEM_WRITE(regHL, cpuData); break;
       case 1494:
-        regHL--; regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, (regC - 1), 0); regHL--; break;
       case 1495:
-        regF = regQ; OP_FETCH; break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); OP_FETCH; break;
       case 1496: // outd 16(4,5,3,4)
         break;
       case 1497:
-        break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1498:
-        MEM_READ(regHL); regB--; break;
+        regB = regV; MEM_READ(regHL); break;
       case 1499:
         regHL--; break;
       case 1500:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1501:
-        BUS_ADD_DATA(regBC, regV); break;
+        BUS_ADD_DATA(regBC, cpuData); break;
       case 1502:
         IO_WRITE; break;
       case 1503:
-        regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, regL, 0); break;
       case 1504:
-        regF = regQ; OP_FETCH; break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); OP_FETCH; break;
       case 1505: // ldir 16(4,4,3,5) 21(4,4,3,5,5)
         break;
       case 1506:
@@ -3472,17 +3478,17 @@ void CPU_Cycle()
       case 1507:
         regHL++; break;
       case 1508:
-        regV = cpuData; break;
+        regQ = ZF; ALU_Add(regA, cpuData, 0); break;
       case 1509:
-        MEM_WRITE(regDE, regV); break;
+        MEM_WRITE(regDE, cpuData); break;
       case 1510:
         regDE++; break;
       case 1511:
-        regQ = FFLAG(SF | ZF | CF); break;
+        regF = ((regV << 4) & YF) | (regV & XF) | FFLAG(SF | ZF | CF); break;
       case 1512:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1513:
-        regF = regQ; if (!FFLAG(PF)) { OP_FETCH; } break;
+        regF |= SET_PF(regB | regC); if (!FFLAG(PF)) { OP_FETCH; } break;
       case 1514:
         break;
       case 1515:
@@ -3492,7 +3498,7 @@ void CPU_Cycle()
       case 1517:
         regPC -= 2; break;
       case 1518:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1519: // cpir 16(4,4,3,5) 21(4,4,3,5,5)
         break;
       case 1520:
@@ -3500,17 +3506,17 @@ void CPU_Cycle()
       case 1521:
         regHL++; break;
       case 1522:
-        regV = cpuData; break;
+        break;
       case 1523:
-        regQ = ZF; ALU_Sub(regA, regV, 0); break;
+        regQ = ZF; ALU_Sub(regA, cpuData, 0); break;
       case 1524:
-        regQ = QFLAG(~(CF | PF)) | FFLAG(CF); break;
+        regV -= (QFLAG(HF) >> 4); regF = ((regV << 4) & YF) | (regV & XF) | QFLAG(~(YXF | CF | PF)) | FFLAG(CF); break;
       case 1525:
         break;
       case 1526:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1527:
-        regF = regQ; if (FFLAG(ZF) || (!FFLAG(PF))) { OP_FETCH; } break;
+        regF |= SET_PF(regB | regC); if (FFLAG(ZF) || (!FFLAG(PF))) { OP_FETCH; } break;
       case 1528:
         break;
       case 1529:
@@ -3520,25 +3526,25 @@ void CPU_Cycle()
       case 1531:
         regPC -= 2; break;
       case 1532:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1533: // inir 16(4,4,1,4,3) 21(4,4,1,4,3,5)
         break;
       case 1534:
-        regB--; break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1535:
-        BUS_ADD(regBC); break;
+        regB = regV; BUS_ADD(regBC); break;
       case 1536:
         IO_READ; break;
       case 1537:
         break;
       case 1538:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1539:
-        MEM_WRITE(regHL, regV); break;
+        MEM_WRITE(regHL, cpuData); break;
       case 1540:
-        regHL++; regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regHL++; break;
       case 1541:
-        regF = regQ; if (FFLAG(ZF)) { OP_FETCH; } break;
+        regQ = ZF; ALU_Add(cpuData, (regC + 1), 0); regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); if (FFLAG(ZF)) { OP_FETCH; } break;
       case 1542:
         break;
       case 1543:
@@ -3548,25 +3554,25 @@ void CPU_Cycle()
       case 1545:
         regPC -= 2; break;
       case 1546:
-        OP_FETCH; break;
+        regV = regB + ((((FFLAG(NF) ^ NF) & (FFLAG(CF) << 1)) | (FFLAG(CF) ^ CF)) - 1); regF = (FFLAG(~(YXF | HF)) | IS_YXF(regPCh) | ((regB ^ regV) & HF)) ^ ((IS_SZP(regV & 0x07) & PF) ^ PF); OP_FETCH; break;
       case 1547: // otir 16(4,5,3,4) 21(4,5,3,4,5)
         break;
       case 1548:
-        break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1549:
-        MEM_READ(regHL); regB--; break;
+        regB = regV; MEM_READ(regHL); break;
       case 1550:
         regHL++; break;
       case 1551:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1552:
-        BUS_ADD_DATA(regBC, regV); break;
+        BUS_ADD_DATA(regBC, cpuData); break;
       case 1553:
         IO_WRITE; break;
       case 1554:
-        regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, regL, 0); break;
       case 1555:
-        regF = regQ; if (FFLAG(ZF)) { OP_FETCH; } break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); if (FFLAG(ZF)) { OP_FETCH; } break;
       case 1556:
         break;
       case 1557:
@@ -3576,7 +3582,7 @@ void CPU_Cycle()
       case 1559:
         regPC -= 2; break;
       case 1560:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1561: // lddr 16(4,4,3,5) 21(4,4,3,5,5)
         break;
       case 1562:
@@ -3584,17 +3590,17 @@ void CPU_Cycle()
       case 1563:
         regHL--; break;
       case 1564:
-        regV = cpuData; break;
+        regQ = ZF; ALU_Add(regA, cpuData, 0); break;
       case 1565:
-        MEM_WRITE(regDE, regV); break;
+        MEM_WRITE(regDE, cpuData); break;
       case 1566:
         regDE--; break;
       case 1567:
-        regQ = FFLAG(SF | ZF | CF); break;
+        regF = ((regV << 4) & YF) | (regV & XF) | FFLAG(SF | ZF | CF); break;
       case 1568:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1569:
-        regF = regQ; if (!FFLAG(PF)) { OP_FETCH; } break;
+        regF |= SET_PF(regB | regC); if (!FFLAG(PF)) { OP_FETCH; } break;
       case 1570:
         break;
       case 1571:
@@ -3604,7 +3610,7 @@ void CPU_Cycle()
       case 1573:
         regPC -= 2; break;
       case 1574:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1575: // cpdr 16(4,4,3,5) 21(4,4,3,5,5)
         break;
       case 1576:
@@ -3612,17 +3618,17 @@ void CPU_Cycle()
       case 1577:
         regHL--; break;
       case 1578:
-        regV = cpuData; break;
+        break;
       case 1579:
-        regQ = ZF; ALU_Sub(regA, regV, 0); break;
+        regQ = ZF; ALU_Sub(regA, cpuData, 0); break;
       case 1580:
-        regQ = QFLAG(~(CF | PF)) | FFLAG(CF); break;
+        regV -= (QFLAG(HF) >> 4); regF = ((regV << 4) & YF) | (regV & XF) | QFLAG(~(YXF | CF | PF)) | FFLAG(CF); break;
       case 1581:
         break;
       case 1582:
-        regBC--; SET_PF(regB | regC); break;
+        regBC--; break;
       case 1583:
-        regF = regQ; if (FFLAG(ZF) || (!FFLAG(PF))) { OP_FETCH; } break;
+        regF |= SET_PF(regB | regC); if (FFLAG(ZF) || (!FFLAG(PF))) { OP_FETCH; } break;
       case 1584:
         break;
       case 1585:
@@ -3632,25 +3638,25 @@ void CPU_Cycle()
       case 1587:
         regPC -= 2; break;
       case 1588:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1589: // indr 16(4,4,1,4,3) 21(4,4,1,4,3,5)
         break;
       case 1590:
-        regB--; break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1591:
-        BUS_ADD(regBC); break;
+        regB = regV; BUS_ADD(regBC); break;
       case 1592:
         IO_READ; break;
       case 1593:
         break;
       case 1594:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1595:
-        MEM_WRITE(regHL, regV); break;
+        MEM_WRITE(regHL, cpuData); break;
       case 1596:
-        regHL--; regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, (regC - 1), 0); regHL--; break;
       case 1597:
-        regF = regQ; if (FFLAG(ZF)) { OP_FETCH; } break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); if (FFLAG(ZF)) { OP_FETCH; } break;
       case 1598:
         break;
       case 1599:
@@ -3660,25 +3666,25 @@ void CPU_Cycle()
       case 1601:
         regPC -= 2; break;
       case 1602:
-        OP_FETCH; break;
+        regV = regB + ((((FFLAG(NF) ^ NF) & (FFLAG(CF) << 1)) | (FFLAG(CF) ^ CF)) - 1); regF = (FFLAG(~(YXF | HF)) | IS_YXF(regPCh) | ((regB ^ regV) & HF)) ^ ((IS_SZP(regV & 0x07) & PF) ^ PF); OP_FETCH; break;
       case 1603: // otdr 16(4,5,3,4) 21(4,5,3,4,5)
         break;
       case 1604:
-        break;
+        regQ = ZF; ALU_Sub(regB, 1, 0); break;
       case 1605:
-        MEM_READ(regHL); regB--; break;
+        regB = regV; MEM_READ(regHL); break;
       case 1606:
         regHL--; break;
       case 1607:
-        regV = cpuData; break;
+        regF = QFLAG(SF | ZF | YXF); break;
       case 1608:
-        BUS_ADD_DATA(regBC, regV); break;
+        BUS_ADD_DATA(regBC, cpuData); break;
       case 1609:
         IO_WRITE; break;
       case 1610:
-        regQ = FFLAG(~ZF) | IS_ZF(regB) | NF; break;
+        regQ = ZF; ALU_Add(cpuData, regL, 0); break;
       case 1611:
-        regF = regQ; if (FFLAG(ZF)) { OP_FETCH; } break;
+        regF |= (QFLAG(CF) << 4 /* HF */) | (IS_SZP((regV & 7) ^ regB) & PF) | ((cpuData >> 6) & NF) | QFLAG(CF); if (FFLAG(ZF)) { OP_FETCH; } break;
       case 1612:
         break;
       case 1613:
@@ -3688,7 +3694,7 @@ void CPU_Cycle()
       case 1615:
         regPC -= 2; break;
       case 1616:
-        OP_FETCH; break;
+        regF = FFLAG(~YXF) | IS_YXF(regPCh); OP_FETCH; break;
       case 1617: // rlc b 8(4,4)
         regV = regB; ALU_RLC(); regB = regV; regF = regQ; OP_FETCH; break;
       case 1618: // rlc c 8(4,4)
@@ -3930,17 +3936,17 @@ void CPU_Cycle()
       case 1736: // srl a 8(4,4)
         regV = regA; ALU_SRL(); regA = regV; regF = regQ; OP_FETCH; break;
       case 1737: // bit 0,b 8(4,4)
-        regV = regB; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regB); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1738: // bit 0,c 8(4,4)
-        regV = regC; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regC); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1739: // bit 0,d 8(4,4)
-        regV = regD; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regD); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1740: // bit 0,e 8(4,4)
-        regV = regE; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regE); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1741: // bit 0,h 8(4,4)
-        regV = regH; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regH); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1742: // bit 0,l 8(4,4)
-        regV = regL; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regL); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1743: // bit 0,(hl) 12(4,4,4)
         break;
       case 1744:
@@ -3948,11 +3954,11 @@ void CPU_Cycle()
       case 1745:
         break;
       case 1746:
-        regV = cpuData; break;
+        break;
       case 1747:
-        ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(cpuData); regF = QFLAG(~(YXF | CF)) | IS_YXF(regW) | FFLAG(CF); OP_FETCH; break;
       case 1748: // bit 0,a 8(4,4)
-        regV = regA; ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(regA); regF = QFLAG(~CF) | FFLAG(CF); OP_FETCH; break;
       case 1749: // res 0,b 8(4,4)
         regB &= ~BIT(IRh); OP_FETCH; break;
       case 1750: // res 0,c 8(4,4)
@@ -4190,7 +4196,7 @@ void CPU_Cycle()
       case 1866: // srl (ix/iy+D),a 23(4,4,3,5,4,3)
         ALU_SRL(); regA = regV; CYCLEINC(-9); break;
       case 1867: // bit 0,(ix/iy+D) 20(4,4,3,5,4)
-        ALU_Bit(); OP_FETCH; break;
+        ALU_Bit(cpuData); regF = QFLAG(~(YXF | CF)) | IS_YXF(regW) | FFLAG(CF); OP_FETCH; break;
       case 1868: // res 0,(ix/iy+D),b 23(4,4,3,5,4,3)
         regV &= ~BIT(IRh); regB = regV; break;
       case 1869:

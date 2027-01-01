@@ -65,10 +65,6 @@ display server.
 
 ## Future plans?
 
-### Z80 CPU accuracy
-
-There are no plans to support the X/Y flags.
-
 ### Other models/derivatives
 
 This emulator is for the best of the Sinclair models only.
