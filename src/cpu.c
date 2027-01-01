@@ -416,36 +416,12 @@ static void ALU_Bit()
 static void ALU_DAA()
 {
     regV = regA;
-    regQ = FFLAG(NF);
+    regQ = FFLAG(HF | NF | CF) | IS_HF((regV & 0x0f) + 0x06) | IS_CF((regV + 0x66) >> 8);
 
-    if (FFLAG(NF))
-    {
-        if (regA > 0x99 || FFLAG(CF))
-        {
-            regV -= 0x60;
-            regQ |= CF;
-        }
+    regV += ((0x60 + (QFLAG(NF) << 5)) & (0x00 - QFLAG(CF)));
+    regV += (((0x06 ^ (0x00 - QFLAG(NF))) + QFLAG(NF)) & (0x00 - (QFLAG(HF) >> 4)));
 
-        if ((regA & 0x0f) > 0x09 || FFLAG(HF))
-        {
-            regV -= 0x06;
-        }
-    }
-    else
-    {
-        if (regA > 0x99 || FFLAG(CF))
-        {
-            regV += 0x60;
-            regQ |= CF;
-        }
-
-        if ((regA & 0x0f) > 0x09 || FFLAG(HF))
-        {
-            regV += 0x06;
-        }
-    }
-
-    regQ |= (IS_SZP(regV) | ((regV ^ regA) & HF));
+    regQ = IS_SZP(regV) | IS_HF(regV ^ regA) | QFLAG(NF | CF);
     regAF = regVQ;
 }
 
